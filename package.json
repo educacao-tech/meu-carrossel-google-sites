@@ -3,6 +3,7 @@
   "version": "1.1.0",
   "description": "Carrossel de notícias da Secretaria Municipal de Educação de Batatais para incorporar no Google Sites",
   "scripts": {
+    "start": "npx --yes serve .",
     "sync": "node sync-news.js"
   },
   "keywords": [
