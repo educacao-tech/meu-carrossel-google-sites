@@ -18,8 +18,31 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const REMOTE_URL = 'https://educacao-tech.github.io/noticias_2025/news.json';
+const REMOTE_BASE_URL = 'https://educacao-tech.github.io/noticias_2025';
+const REMOTE_URL = `${REMOTE_BASE_URL}/news.json`;
 const OUTPUT_FILE = path.join(__dirname, 'news.json');
+
+// Converte caminhos relativos de imagem (ex: /uploads/...) em URLs absolutas
+function resolveImageUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (/^(https?:|data:|blob:|\/\/)/i.test(trimmed)) return trimmed;
+    const cleanPath = trimmed.replace(/^\.?\//, '');
+    return `${REMOTE_BASE_URL}/${cleanPath}`;
+}
+
+function normalizeNewsItem(item) {
+    if (!item || typeof item !== 'object') return item;
+    const normalized = {
+        ...item,
+        imageUrl: resolveImageUrl(item.imageUrl)
+    };
+    if (Array.isArray(item.gallery)) {
+        normalized.gallery = item.gallery.map(resolveImageUrl);
+    }
+    return normalized;
+}
 
 const DEFAULT_LIMIT = null;
 
@@ -132,16 +155,18 @@ async function main() {
 
     localNews.forEach(item => {
         if (item && item.published) {
-            const key = item.link || item.title;
-            newsMap.set(key, item);
+            const normalized = normalizeNewsItem(item);
+            const key = normalized.link || normalized.title;
+            newsMap.set(key, normalized);
         }
     });
 
     remoteNews.forEach(item => {
         if (item && item.published) {
-            const key = item.link || item.title;
+            const normalized = normalizeNewsItem(item);
+            const key = normalized.link || normalized.title;
             if (!newsMap.has(key)) {
-                newsMap.set(key, item);
+                newsMap.set(key, normalized);
             }
         }
     });

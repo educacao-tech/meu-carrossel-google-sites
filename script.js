@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     // --- 1. CONFIGURAÇÕES E ESTADO ---
     const CONFIG = {
+        remoteBaseUrl: 'https://educacao-tech.github.io/noticias_2025',
         remoteUrl: 'https://educacao-tech.github.io/noticias_2025/news.json',
         localUrl: 'news.json',
         cacheKey: 'sme_carrossel_news_cache_v2',
@@ -119,6 +120,24 @@ document.addEventListener('DOMContentLoaded', () => {
         })[m]);
     };
 
+    // Normaliza URLs de imagem relativas (ex: /uploads/...) para a origem do portal de notícias
+    const resolveImageUrl = (url) => {
+        if (!url || typeof url !== 'string') return '';
+        const trimmed = url.trim();
+        if (!trimmed) return '';
+        if (/^(https?:|data:|blob:|\/\/)/i.test(trimmed)) return trimmed;
+        const cleanPath = trimmed.replace(/^\.?\//, '');
+        return `${CONFIG.remoteBaseUrl}/${cleanPath}`;
+    };
+
+    const normalizeNewsItem = (item) => {
+        if (!item || typeof item !== 'object') return item;
+        return {
+            ...item,
+            imageUrl: resolveImageUrl(item.imageUrl)
+        };
+    };
+
     // Classificação inteligente de categoria
     const getCategory = (item) => {
         const text = `${item.title || ''} ${item.description || ''}`.toLowerCase();
@@ -190,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!newsModal || !newsItem) return;
         trackEvent('preview_open', newsItem.title);
 
-        modalImage.src = newsItem.imageUrl || '';
+        modalImage.src = resolveImageUrl(newsItem.imageUrl);
         modalImage.alt = newsItem.altText || newsItem.title || 'Imagem da notícia';
         modalCategory.textContent = getCategory(newsItem);
         
@@ -319,6 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const escapedTitle = escapeHTML(newsItem.title);
             const escapedDescription = escapeHTML(newsItem.description);
             const escapedLink = encodeURI(newsItem.link || '#');
+            const imageUrl = resolveImageUrl(newsItem.imageUrl);
             const readMoreText = escapeHTML(newsItem.readMoreText || 'Leia Mais');
             const altText = escapeHTML(newsItem.altText || newsItem.title || 'Imagem da notícia');
 
@@ -379,9 +399,9 @@ document.addEventListener('DOMContentLoaded', () => {
                                     ${recentBadgeHTML}
                                     ${categoryBadgeHTML}
                                 </div>
-                                <div class="slide-image-bg" style="background-image: url('${newsItem.imageUrl}');" aria-hidden="true"></div>
+                                <div class="slide-image-bg" style="background-image: url('${imageUrl}');" aria-hidden="true"></div>
                                 <img class="slide-image" 
-                                     src="${newsItem.imageUrl}" 
+                                     src="${imageUrl}" 
                                      alt="${altText}" 
                                      loading="${index === 0 ? 'eager' : 'lazy'}"
                                      fetchpriority="${index === 0 ? 'high' : 'auto'}">
@@ -443,7 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const thumb = document.createElement('div');
                 thumb.className = 'dot-thumb';
                 thumb.innerHTML = `
-                    <img src="${newsItem.imageUrl || ''}" alt="" loading="lazy">
+                    <img src="${resolveImageUrl(newsItem.imageUrl)}" alt="" loading="lazy">
                     <span class="dot-thumb-title">${escapeHTML(newsItem.title || '')}</span>
                 `;
                 dot.appendChild(thumb);
@@ -577,8 +597,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (Array.isArray(localData)) {
                     localData.forEach(item => {
                         if (item && item.published) {
-                            const key = item.link || item.title;
-                            newsMap.set(key, item);
+                            const normalized = normalizeNewsItem(item);
+                            const key = normalized.link || normalized.title;
+                            newsMap.set(key, normalized);
                         }
                     });
                 }
@@ -593,9 +614,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (Array.isArray(remoteData)) {
                 remoteData.forEach(item => {
                     if (item && item.published) {
-                        const key = item.link || item.title;
+                        const normalized = normalizeNewsItem(item);
+                        const key = normalized.link || normalized.title;
                         if (!newsMap.has(key)) {
-                            newsMap.set(key, item);
+                            newsMap.set(key, normalized);
                         }
                     }
                 });
@@ -668,7 +690,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const cachedData = JSON.parse(cachedJSON);
                 if (Array.isArray(cachedData) && cachedData.length > 0) {
                     if (spinner) spinner.style.display = 'none';
-                    allMasterNews = cachedData;
+                    allMasterNews = cachedData.map(normalizeNewsItem);
                     renderCategoryFilters();
                     applyCurrentFilter();
                     hasRenderedFromCache = true;
