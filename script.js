@@ -4,9 +4,9 @@ document.addEventListener('DOMContentLoaded', () => {
         remoteBaseUrl: 'https://educacao-tech.github.io/noticias_2025',
         remoteUrl: 'https://educacao-tech.github.io/noticias_2025/news.json',
         localUrl: 'news.json',
-        cacheKey: 'sme_carrossel_news_cache_v2',
+        cacheKey: 'sme_carrossel_news_cache_v3',
         maxSlides: 6,
-        fetchTimeoutMs: 3500,
+        fetchTimeoutMs: 5000,
         autoplayDelay: 5000
     };
 
@@ -120,11 +120,15 @@ document.addEventListener('DOMContentLoaded', () => {
         })[m]);
     };
 
-    // Normaliza URLs de imagem relativas (ex: /uploads/...) para a origem do portal de notícias
+    // Normaliza URLs de imagem relativas (ex: /uploads/...) ou raw.githubusercontent.com para o GitHub Pages do portal
     const resolveImageUrl = (url) => {
         if (!url || typeof url !== 'string') return '';
         const trimmed = url.trim();
         if (!trimmed) return '';
+        const rawUploadsPrefix = 'https://raw.githubusercontent.com/educacao-tech/noticias_2025/main/uploads/';
+        if (trimmed.startsWith(rawUploadsPrefix)) {
+            return `${CONFIG.remoteBaseUrl}/uploads/${trimmed.slice(rawUploadsPrefix.length)}`;
+        }
         if (/^(https?:|data:|blob:|\/\/)/i.test(trimmed)) return trimmed;
         const cleanPath = trimmed.replace(/^\.?\//, '');
         return `${CONFIG.remoteBaseUrl}/${cleanPath}`;
@@ -576,7 +580,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
         try {
-            const response = await fetch(url, { signal: controller.signal });
+            const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
             clearTimeout(timeoutId);
             if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
             return await response.json();
@@ -586,20 +590,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const getNewsKey = (item) => {
+        if (item.id) return String(item.id);
+        if (item.link && item.link !== '#' && item.link.trim() !== '') return item.link.trim();
+        return `${item.date || ''}_${(item.title || '').trim().toLowerCase()}`;
+    };
+
     const fetchAndMergeNews = async () => {
         const newsMap = new Map();
 
-        // 1. Notícias locais
+        // 1. Notícias locais (fallback / base inicial)
         try {
-            const localResponse = await fetch(CONFIG.localUrl);
+            const localResponse = await fetch(CONFIG.localUrl, { cache: 'no-store' });
             if (localResponse.ok) {
                 const localData = await localResponse.json();
                 if (Array.isArray(localData)) {
                     localData.forEach(item => {
-                        if (item && item.published) {
+                        if (item && item.published !== false) {
                             const normalized = normalizeNewsItem(item);
-                            const key = normalized.link || normalized.title;
-                            newsMap.set(key, normalized);
+                            newsMap.set(getNewsKey(normalized), normalized);
                         }
                     });
                 }
@@ -608,17 +617,14 @@ document.addEventListener('DOMContentLoaded', () => {
             console.warn("Aviso ao carregar notícias locais:", localErr.message);
         }
 
-        // 2. Notícias remotas (Google Sites / educacao-tech)
+        // 2. Notícias remotas (portal noticias_2025 — sempre têm prioridade sobre a cópia local)
         try {
             const remoteData = await fetchWithTimeout(CONFIG.remoteUrl, CONFIG.fetchTimeoutMs);
             if (Array.isArray(remoteData)) {
                 remoteData.forEach(item => {
-                    if (item && item.published) {
+                    if (item && item.published !== false && item.inCarousel !== false) {
                         const normalized = normalizeNewsItem(item);
-                        const key = normalized.link || normalized.title;
-                        if (!newsMap.has(key)) {
-                            newsMap.set(key, normalized);
-                        }
+                        newsMap.set(getNewsKey(normalized), normalized);
                     }
                 });
             }

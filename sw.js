@@ -3,7 +3,7 @@
  * Meu Carrossel - Secretaria Municipal de Educação de Batatais
  */
 
-const CACHE_NAME = 'sme-carrossel-v3';
+const CACHE_NAME = 'sme-carrossel-v4';
 const STATIC_ASSETS = [
     './',
     './index.html',
@@ -40,20 +40,18 @@ self.addEventListener('fetch', (event) => {
     const { request } = event;
     const url = new URL(request.url);
 
-    // Estratégia Stale-While-Revalidate para o arquivo news.json
+    // Estratégia Network-First para o arquivo news.json (sempre busca notícias e imagens mais recentes)
     if (url.pathname.endsWith('news.json')) {
         event.respondWith(
-            caches.open(CACHE_NAME).then(async (cache) => {
-                const cachedResponse = await cache.match(request);
-                const fetchPromise = fetch(request).then((networkResponse) => {
+            fetch(request)
+                .then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200) {
-                        cache.put(request, networkResponse.clone());
+                        const responseClone = networkResponse.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
                     }
                     return networkResponse;
-                }).catch(() => cachedResponse);
-
-                return cachedResponse || fetchPromise;
-            })
+                })
+                .catch(() => caches.match(request))
         );
         return;
     }
