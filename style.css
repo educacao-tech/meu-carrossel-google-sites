@@ -106,7 +106,12 @@ body {
     object-position: center;
     display: block;
     z-index: 2;
-    transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    opacity: 0;
+    transition: opacity 0.35s ease, transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.slide-image.is-loaded {
+    opacity: 1;
 }
 
 /* Efeito de brilho (glint) que percorre a imagem no hover */
@@ -1221,8 +1226,44 @@ body {
 
 .news-modal-footer {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
     margin-top: 8px;
+}
+
+.news-modal-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.modal-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    background: rgba(0, 0, 0, 0.04);
+    color: var(--text-color-primary);
+    cursor: pointer;
+    font-size: 1rem;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.modal-icon-btn:hover {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.modal-icon-btn:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
 }
 
 .modal-primary-btn {
@@ -1269,6 +1310,11 @@ body {
     background: rgba(255, 255, 255, 0.04);
     border-bottom-color: rgba(255, 255, 255, 0.08);
 }
+:root[data-theme="dark"] .modal-icon-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #f2f4f8;
+}
 
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) .filter-pill {
@@ -1290,5 +1336,10 @@ body {
     :root:not([data-theme="light"]) .news-modal-gallery {
         background: rgba(255, 255, 255, 0.04);
         border-bottom-color: rgba(255, 255, 255, 0.08);
+    }
+    :root:not([data-theme="light"]) .modal-icon-btn {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: rgba(255, 255, 255, 0.14);
+        color: #f2f4f8;
     }
 }
