@@ -4,11 +4,19 @@ document.addEventListener('DOMContentLoaded', () => {
         remoteBaseUrl: 'https://educacao-tech.github.io/noticias_2025',
         remoteUrl: 'https://educacao-tech.github.io/noticias_2025/news.json',
         localUrl: 'news.json',
-        cacheKey: 'sme_carrossel_news_cache_v3',
+        cacheKey: 'sme_carrossel_news_cache_v4',
         maxSlides: 6,
         fetchTimeoutMs: 5000,
         autoplayDelay: 5000
     };
+
+    // Controle de tema via parâmetro na URL (?theme=light | ?theme=dark | ?theme=auto)
+    try {
+        const urlTheme = new URLSearchParams(window.location.search).get('theme');
+        if (urlTheme === 'light' || urlTheme === 'dark') {
+            document.documentElement.setAttribute('data-theme', urlTheme);
+        }
+    } catch (_) {}
 
     // --- 2. SELETORES GLOBAIS ---
     const carouselContainer = document.querySelector('.carousel-container');
@@ -27,11 +35,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Modal de Prévia Rápida
     const newsModal = document.getElementById('news-modal');
     const modalImage = document.getElementById('modal-image');
+    const modalGallery = document.getElementById('modal-gallery');
     const modalCategory = document.getElementById('modal-category');
     const modalDate = document.getElementById('modal-date');
     const modalTitle = document.getElementById('modal-title');
     const modalDescription = document.getElementById('modal-description');
     const modalLink = document.getElementById('modal-link');
+    const modalCloseBtn = newsModal ? newsModal.querySelector('.news-modal-close') : null;
 
     // Estado da aplicação
     let allMasterNews = [];       // Lista completa de notícias consolidadas
@@ -41,6 +51,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentIndex = 0;
     let autoPlayInterval = null;
     let isPausedManually = false;
+    let lastFocusedElement = null;
+    const preloadedImages = new Set();
     let touchStartX = 0;
     let touchEndX = 0;
     const swipeThreshold = 50;
@@ -131,15 +143,33 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (/^(https?:|data:|blob:|\/\/)/i.test(trimmed)) return trimmed;
         const cleanPath = trimmed.replace(/^\.?\//, '');
+        if (cleanPath.startsWith('assets/')) return `./${cleanPath}`;
         return `${CONFIG.remoteBaseUrl}/${cleanPath}`;
     };
 
     const normalizeNewsItem = (item) => {
         if (!item || typeof item !== 'object') return item;
-        return {
+        const normalized = {
             ...item,
             imageUrl: resolveImageUrl(item.imageUrl)
         };
+        if (Array.isArray(item.gallery)) {
+            normalized.gallery = item.gallery.map(resolveImageUrl).filter(Boolean);
+        }
+        return normalized;
+    };
+
+    // Pré-carrega silenciosamente a imagem do próximo slide
+    const preloadSlideImage = (index) => {
+        if (!currentFilteredNews.length) return;
+        const nextIdx = (index + 1) % currentFilteredNews.length;
+        const nextItem = currentFilteredNews[nextIdx];
+        const url = nextItem ? resolveImageUrl(nextItem.imageUrl) : '';
+        if (url && !preloadedImages.has(url)) {
+            preloadedImages.add(url);
+            const img = new Image();
+            img.src = url;
+        }
     };
 
     // Classificação inteligente de categoria
@@ -182,7 +212,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 janeiro: 0, fevereiro: 1, marco: 2, março: 2, abril: 3, maio: 4, junho: 5,
                 julho: 6, agosto: 7, setembro: 8, outubro: 9, novembro: 10, dezembro: 11
             };
-            const textMatch = String(item.displayDate).toLowerCase().match(/(\d{1,2})\s+des+([a-zç]+)s+des+(\d{4})/);
+            const textMatch = String(item.displayDate).toLowerCase().match(/(\d{1,2})\s+de\s+([a-zç]+)\s+de\s+(\d{4})/);
             if (textMatch && meses[textMatch[2]] !== undefined) {
                 return new Date(Number(textMatch[3]), meses[textMatch[2]], Number(textMatch[1])).getTime();
             }
@@ -211,9 +241,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const openPreviewModal = (newsItem) => {
         if (!newsModal || !newsItem) return;
+        lastFocusedElement = document.activeElement;
         trackEvent('preview_open', newsItem.title);
 
-        modalImage.src = resolveImageUrl(newsItem.imageUrl);
+        const coverUrl = resolveImageUrl(newsItem.imageUrl);
+        modalImage.src = coverUrl;
         modalImage.alt = newsItem.altText || newsItem.title || 'Imagem da notícia';
         modalCategory.textContent = getCategory(newsItem);
         
@@ -223,10 +255,43 @@ document.addEventListener('DOMContentLoaded', () => {
         modalDescription.textContent = newsItem.description || '';
         modalLink.href = newsItem.link || '#';
 
+        // Galeria de imagens no modal (quando houver fotos extras)
+        if (modalGallery) {
+            const extraImages = Array.isArray(newsItem.gallery)
+                ? newsItem.gallery.map(resolveImageUrl).filter(Boolean)
+                : [];
+            const allImages = Array.from(new Set([coverUrl, ...extraImages].filter(Boolean)));
+
+            if (allImages.length > 1) {
+                modalGallery.innerHTML = '';
+                allImages.forEach((imgUrl, idx) => {
+                    const thumbBtn = document.createElement('button');
+                    thumbBtn.type = 'button';
+                    thumbBtn.className = `modal-gallery-thumb${idx === 0 ? ' active' : ''}`;
+                    thumbBtn.setAttribute('aria-label', `Ver imagem ${idx + 1} de ${allImages.length}`);
+                    thumbBtn.innerHTML = `<img src="${escapeHTML(imgUrl)}" alt="" loading="lazy">`;
+                    thumbBtn.addEventListener('click', () => {
+                        modalImage.src = imgUrl;
+                        modalGallery.querySelectorAll('.modal-gallery-thumb').forEach(b => b.classList.remove('active'));
+                        thumbBtn.classList.add('active');
+                    });
+                    modalGallery.appendChild(thumbBtn);
+                });
+                modalGallery.removeAttribute('hidden');
+            } else {
+                modalGallery.innerHTML = '';
+                modalGallery.setAttribute('hidden', '');
+            }
+        }
+
         newsModal.removeAttribute('hidden');
         // Força reflow para transição CSS suave
         newsModal.offsetHeight;
         newsModal.classList.add('active');
+
+        if (modalCloseBtn) {
+            modalCloseBtn.focus();
+        }
 
         // Pausa autoplay enquanto lê a prévia
         clearInterval(autoPlayInterval);
@@ -237,6 +302,10 @@ document.addEventListener('DOMContentLoaded', () => {
         newsModal.classList.remove('active');
         setTimeout(() => {
             newsModal.setAttribute('hidden', '');
+            if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+                lastFocusedElement.focus();
+            }
+            lastFocusedElement = null;
             resetAutoPlay();
         }, 300);
     };
@@ -248,10 +317,29 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Fechar com tecla ESC
+    // Fechar com tecla ESC e manter foco dentro do modal (Focus Trap)
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && newsModal && !newsModal.hasAttribute('hidden')) {
+        if (!newsModal || newsModal.hasAttribute('hidden')) return;
+
+        if (e.key === 'Escape') {
             closePreviewModal();
+            return;
+        }
+
+        if (e.key === 'Tab') {
+            const focusable = Array.from(newsModal.querySelectorAll(
+                'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+            )).filter(el => el.offsetParent !== null);
+            if (focusable.length === 0) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+            }
         }
     });
 
@@ -349,6 +437,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Badges
             const category = getCategory(newsItem);
             const isRecent = isRecentNews(newsItem, index);
+            const featuredBadgeHTML = newsItem.featured ? '<span class="badge badge-featured">★ Destaque</span>' : '';
             const recentBadgeHTML = isRecent ? '<span class="badge badge-recent">✨ Recente</span>' : '';
             const categoryBadgeHTML = category ? `<span class="badge badge-category">${escapeHTML(category)}</span>` : '';
             const readTime = estimateReadingTime(newsItem);
@@ -371,7 +460,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <circle cx="12" cy="12" r="3"></circle>
                         </svg>
                     </button>
-                    <a href="${whatsappUrl}" target="_blank" rel="noopener noreferrer" class="action-btn whatsapp-btn" aria-label="Compartilhar notícia no WhatsApp" title="Compartilhar no WhatsApp" tabindex="-1" onclick="trackEvent('share_whatsapp', '${escapedTitle}')">
+                    <a href="${whatsappUrl}" target="_blank" rel="noopener noreferrer" class="action-btn whatsapp-btn" aria-label="Compartilhar notícia no WhatsApp" title="Compartilhar no WhatsApp" tabindex="-1" data-track-action="share_whatsapp" data-track-label="${escapedTitle}">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
                         </svg>
@@ -396,10 +485,12 @@ document.addEventListener('DOMContentLoaded', () => {
                             aria-label="Leia a notícia: ${escapedTitle}" 
                             tabindex="-1"
                             data-description="${escapedDescription}"
-                            onclick="trackEvent('read_more_click', '${escapedTitle}')">
+                            data-track-action="read_more_click"
+                            data-track-label="${escapedTitle}">
                             <div class="slide-date">${formattedDate} • ⏱️ ${readTime}</div>
                             <div class="slide-image-wrapper">
                                 <div class="slide-badges">
+                                    ${featuredBadgeHTML}
                                     ${recentBadgeHTML}
                                     ${categoryBadgeHTML}
                                 </div>
@@ -527,6 +618,7 @@ document.addEventListener('DOMContentLoaded', () => {
         currentIndex = targetIndex;
         updateDots(targetIndex);
         updateCounter(targetIndex, slides.length);
+        preloadSlideImage(targetIndex);
 
         if (liveAnnouncer && slides[targetIndex]) {
             const titleEl = slides[targetIndex].querySelector('.slide-title');
@@ -634,9 +726,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (newsMap.size === 0) return null;
 
-        // Ordena estritamente por data decrescente
+        // Ordena priorizando notícias em destaque (featured) e depois por data decrescente
         return Array.from(newsMap.values())
-            .sort((a, b) => getTimeFromItem(b) - getTimeFromItem(a));
+            .sort((a, b) => {
+                const featDiff = (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
+                if (featDiff !== 0) return featDiff;
+                return getTimeFromItem(b) - getTimeFromItem(a);
+            });
     };
 
     const setupInteractiveControls = () => {
@@ -794,8 +890,14 @@ document.addEventListener('DOMContentLoaded', () => {
             else resetAutoPlay();
         });
 
-        // Event delegation para Copiar Link e Prévia Rápida
+        // Event delegation para Telemetria, Copiar Link e Prévia Rápida
         document.addEventListener('click', (e) => {
+            // Telemetria via atributos data-track-action / data-track-label
+            const trackedEl = e.target.closest('[data-track-action]');
+            if (trackedEl) {
+                trackEvent(trackedEl.dataset.trackAction, trackedEl.dataset.trackLabel || '');
+            }
+
             // Copiar link
             const copyBtn = e.target.closest('.copy-btn');
             if (copyBtn) {

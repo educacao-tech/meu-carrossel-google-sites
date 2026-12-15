@@ -17,19 +17,75 @@ const https = require('https');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const REMOTE_BASE_URL = 'https://educacao-tech.github.io/noticias_2025';
+const CAROUSEL_PUBLIC_BASE_URL = 'https://educacao-tech.github.io/meu-carrossel-google-sites';
 const REMOTE_URL = `${REMOTE_BASE_URL}/news.json`;
 const OUTPUT_FILE = path.join(__dirname, 'news.json');
+const INDEX_HTML_FILE = path.join(__dirname, 'index.html');
+const ASSETS_IMG_DIR = path.join(__dirname, 'assets', 'images');
 
-// Converte caminhos relativos de imagem (ex: /uploads/...) em URLs absolutas
+// Extrai imagens embutidas em Base64 para arquivos locais em assets/images/ (reduz drasticamente o news.json)
+function extractBase64Image(dataUrl) {
+    const match = String(dataUrl).match(/^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/i);
+    if (!match) return dataUrl;
+
+    const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+    const buffer = Buffer.from(match[2], 'base64');
+    const hash = crypto.createHash('sha1').update(buffer).digest('hex').slice(0, 12);
+    const fileName = `news_${hash}.${ext}`;
+
+    if (!fs.existsSync(ASSETS_IMG_DIR)) {
+        fs.mkdirSync(ASSETS_IMG_DIR, { recursive: true });
+    }
+
+    const filePath = path.join(ASSETS_IMG_DIR, fileName);
+    if (!fs.existsSync(filePath)) {
+        fs.writeFileSync(filePath, buffer);
+    }
+
+    return `assets/images/${fileName}`;
+}
+
+// Converte caminhos relativos de imagem (ex: /uploads/...) em URLs absolutas e extrai Base64
 function resolveImageUrl(url) {
     if (!url || typeof url !== 'string') return '';
     const trimmed = url.trim();
     if (!trimmed) return '';
+    if (trimmed.startsWith('data:image/')) {
+        return extractBase64Image(trimmed);
+    }
+    const rawUploadsPrefix = 'https://raw.githubusercontent.com/educacao-tech/noticias_2025/main/uploads/';
+    if (trimmed.startsWith(rawUploadsPrefix)) {
+        return `${REMOTE_BASE_URL}/uploads/${trimmed.slice(rawUploadsPrefix.length)}`;
+    }
     if (/^(https?:|data:|blob:|\/\/)/i.test(trimmed)) return trimmed;
     const cleanPath = trimmed.replace(/^\.?\//, '');
+    if (cleanPath.startsWith('assets/')) return cleanPath;
     return `${REMOTE_BASE_URL}/${cleanPath}`;
+}
+
+// Atualiza automaticamente a metatag og:image do index.html com a capa da notícia mais recente
+function updateOgImage(latestNewsItem) {
+    if (!latestNewsItem || !latestNewsItem.imageUrl || !fs.existsSync(INDEX_HTML_FILE)) return;
+
+    let ogUrl = latestNewsItem.imageUrl;
+    if (ogUrl.startsWith('assets/') || ogUrl.startsWith('./assets/')) {
+        ogUrl = `${CAROUSEL_PUBLIC_BASE_URL}/${ogUrl.replace(/^\.?\//, '')}`;
+    }
+    if (!/^https?:\/\//i.test(ogUrl)) return;
+
+    const html = fs.readFileSync(INDEX_HTML_FILE, 'utf8');
+    const updated = html.replace(
+        /(<meta\s+property="og:image"\s+content=")[^"]*(")/i,
+        `$1${ogUrl}$2`
+    );
+
+    if (updated !== html) {
+        fs.writeFileSync(INDEX_HTML_FILE, updated, 'utf8');
+        console.log(`🖼️ og:image atualizado em index.html -> ${ogUrl}`);
+    }
 }
 
 function normalizeNewsItem(item) {
@@ -198,6 +254,9 @@ async function main() {
 
     console.log(`[4/4] Salvando ${finalNews.length} notícias em ${OUTPUT_FILE}...`);
     fs.writeFileSync(OUTPUT_FILE, JSON.stringify(finalNews, null, 4), 'utf8');
+    if (finalNews.length > 0) {
+        updateOgImage(finalNews[0]);
+    }
 
     console.log('\n✅ Notícias sincronizadas e ordenadas com sucesso!');
     console.log('--------------------------------------------------');

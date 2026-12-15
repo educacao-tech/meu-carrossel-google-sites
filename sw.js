@@ -3,7 +3,7 @@
  * Meu Carrossel - Secretaria Municipal de Educação de Batatais
  */
 
-const CACHE_NAME = 'sme-carrossel-v4';
+const CACHE_NAME = 'sme-carrossel-v6';
 const STATIC_ASSETS = [
     './',
     './index.html',
