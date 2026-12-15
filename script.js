@@ -89,6 +89,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let touchEndX = 0;
     const swipeThreshold = 50;
 
+    // Ícones SVG minimalistas (substituem emojis/Unicode para alinhamento consistente)
+    const ICONS = {
+        play: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="margin-left:1px"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>',
+        pause: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>',
+        clock: '<svg class="meta-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',
+        star: '<svg class="badge-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>',
+        sparkle: '<svg class="badge-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"></path></svg>'
+    };
+
     // Respeita preferência do usuário por movimento reduzido (Acessibilidade)
     const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) {
@@ -318,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
         modalCategory.textContent = getCategory(newsItem);
 
         let formattedDate = newsItem.displayDate || newsItem.date || '';
-        modalDate.textContent = `${formattedDate} • ⏱️ ${estimateReadingTime(newsItem)}`;
+        modalDate.innerHTML = `${escapeHTML(formattedDate)} <span class="meta-dot" aria-hidden="true">•</span> ${ICONS.clock} ${escapeHTML(estimateReadingTime(newsItem))}`;
         modalTitle.textContent = newsItem.title || '';
         modalDescription.textContent = newsItem.description || '';
         modalLink.href = newsItem.link || '#';
@@ -569,8 +578,8 @@ document.addEventListener('DOMContentLoaded', () => {
             // Badges
             const category = getCategory(newsItem);
             const isRecent = isRecentNews(newsItem, index);
-            const featuredBadgeHTML = newsItem.featured ? '<span class="badge badge-featured">★ Destaque</span>' : '';
-            const recentBadgeHTML = isRecent ? '<span class="badge badge-recent">✨ Recente</span>' : '';
+            const featuredBadgeHTML = newsItem.featured ? `<span class="badge badge-featured">${ICONS.star} Destaque</span>` : '';
+            const recentBadgeHTML = isRecent ? `<span class="badge badge-recent">${ICONS.sparkle} Recente</span>` : '';
             const categoryBadgeHTML = category ? `<span class="badge badge-category">${escapeHTML(category)}</span>` : '';
             const readTime = estimateReadingTime(newsItem);
 
@@ -619,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             data-description="${escapedDescription}"
                             data-track-action="read_more_click"
                             data-track-label="${escapedTitle}">
-                            <div class="slide-date">${formattedDate} • ⏱️ ${readTime}</div>
+                            <div class="slide-date">${escapeHTML(formattedDate)} <span class="meta-dot" aria-hidden="true">•</span> ${ICONS.clock} ${escapeHTML(readTime)}</div>
                             <div class="slide-image-wrapper">
                                 <div class="slide-badges">
                                     ${featuredBadgeHTML}
@@ -892,14 +901,16 @@ document.addEventListener('DOMContentLoaded', () => {
             if (prefersReducedMotion || isPausedManually) {
                 playPauseBtn.setAttribute('aria-pressed', 'true');
                 playPauseBtn.setAttribute('aria-label', 'Retomar reprodução automática');
-                if (iconSpan) iconSpan.textContent = '▶';
+                if (iconSpan) iconSpan.innerHTML = ICONS.play;
+            } else if (iconSpan) {
+                iconSpan.innerHTML = ICONS.pause;
             }
 
             playPauseBtn.onclick = () => {
                 isPausedManually = !isPausedManually;
                 playPauseBtn.setAttribute('aria-pressed', isPausedManually);
                 playPauseBtn.setAttribute('aria-label', isPausedManually ? 'Retomar reprodução automática' : 'Pausar reprodução automática');
-                if (iconSpan) iconSpan.textContent = isPausedManually ? '▶' : '⏸';
+                if (iconSpan) iconSpan.innerHTML = isPausedManually ? ICONS.play : ICONS.pause;
 
                 if (isPausedManually) {
                     clearInterval(autoPlayInterval);

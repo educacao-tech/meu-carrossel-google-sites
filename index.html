@@ -14,6 +14,9 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="theme-color" content="#007bff">
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -34,10 +37,14 @@
             </div>
 
             <button class="carousel-button prev" aria-label="Slide anterior">
-                &#10094; 
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
             </button>
             <button class="carousel-button next" aria-label="Próximo slide">
-                &#10095; 
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
             </button>
 
             <div class="carousel-top-controls">
@@ -49,7 +56,12 @@
                         <circle class="progress-ring__bg" cx="16" cy="16" r="14" fill="transparent" stroke-width="2" />
                         <circle class="progress-ring__bar" cx="16" cy="16" r="14" fill="transparent" stroke-width="2" />
                     </svg>
-                    <span class="play-pause-icon" aria-hidden="true">⏸</span>
+                    <span class="play-pause-icon" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                        </svg>
+                    </span>
                 </button>
             </div>
 
@@ -60,7 +72,14 @@
             </div>
         </div>
 
-        <a href="https://sites.google.com/educacao.batatais.sp.gov.br/seceduc/noticias" class="more-news-button" target="_blank" rel="noopener noreferrer">Ver Mais Notícias</a>
+        <a href="https://sites.google.com/educacao.batatais.sp.gov.br/seceduc/noticias" class="more-news-button" target="_blank" rel="noopener noreferrer">
+            Ver Mais Notícias
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+        </a>
     </div>
 
     <!-- Modal de Prévia Rápida -->
@@ -87,10 +106,14 @@
                 <div class="news-modal-footer">
                     <div class="news-modal-nav">
                         <button type="button" id="modal-prev" class="modal-icon-btn" aria-label="Notícia anterior" title="Notícia anterior">
-                            &#10094;
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="15 18 9 12 15 6"></polyline>
+                            </svg>
                         </button>
                         <button type="button" id="modal-next" class="modal-icon-btn" aria-label="Próxima notícia" title="Próxima notícia">
-                            &#10095;
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
                         </button>
                         <button type="button" id="modal-share" class="modal-icon-btn" aria-label="Compartilhar notícia" title="Compartilhar">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
