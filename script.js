@@ -25,14 +25,17 @@ document.addEventListener('DOMContentLoaded', () => {
         document.documentElement.setAttribute('data-theme', urlTheme);
     }
 
+    let hasExplicitLimitParam = false;
     const urlLimit = urlParams.get('limit');
     if (urlLimit) {
         if (urlLimit.toLowerCase() === 'all') {
             CONFIG.maxSlides = 0;
+            hasExplicitLimitParam = true;
         } else {
             const parsedLimit = parseInt(urlLimit, 10);
             if (!isNaN(parsedLimit) && parsedLimit > 0) {
                 CONFIG.maxSlides = parsedLimit;
+                hasExplicitLimitParam = true;
             }
         }
     }
@@ -173,6 +176,14 @@ document.addEventListener('DOMContentLoaded', () => {
         })[m]);
     };
 
+    // Link direto da matéria no nosso portal (prioridade ao nosso conteúdo)
+    const getPortalArticleUrl = (newsItem) => {
+        if (newsItem && newsItem.id) {
+            return `${CONFIG.remoteBaseUrl}/?noticia=${encodeURIComponent(newsItem.id)}`;
+        }
+        return `${CONFIG.remoteBaseUrl}/`;
+    };
+
     // Normaliza URLs de imagem relativas (ex: /uploads/...) ou raw.githubusercontent.com para o GitHub Pages do portal
     const resolveImageUrl = (url) => {
         if (!url || typeof url !== 'string') return '';
@@ -297,7 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Compartilhamento nativo (Web Share API no celular) com fallback para copiar link
     const shareNewsItem = async (newsItem) => {
         if (!newsItem) return;
-        const url = newsItem.link || window.location.href;
+        const url = getPortalArticleUrl(newsItem);
         trackEvent('share_native', newsItem.title || url);
 
         if (navigator.share) {
@@ -330,7 +341,14 @@ document.addEventListener('DOMContentLoaded', () => {
         modalDate.innerHTML = `${escapeHTML(formattedDate)} <span class="meta-dot" aria-hidden="true">•</span> ${ICONS.clock} ${escapeHTML(estimateReadingTime(newsItem))}`;
         modalTitle.textContent = newsItem.title || '';
         modalDescription.textContent = newsItem.description || '';
-        modalLink.href = newsItem.link || '#';
+        if (newsItem.link && newsItem.link !== '#') {
+            modalLink.href = newsItem.link;
+            modalLink.dataset.trackLabel = newsItem.title || newsItem.link;
+            modalLink.style.display = '';
+        } else {
+            modalLink.href = '#';
+            modalLink.style.display = 'none';
+        }
 
         // Galeria de imagens no modal (quando houver fotos extras)
         if (modalGallery) {
@@ -531,9 +549,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (activeCategory === 'all') {
             currentFilteredNews = allMasterNews.slice(0, CONFIG.maxSlides || undefined);
         } else {
-            currentFilteredNews = allMasterNews
-                .filter(item => getCategory(item) === activeCategory)
-                .slice(0, CONFIG.maxSlides || undefined);
+            const categoryItems = allMasterNews.filter(item => getCategory(item) === activeCategory);
+            currentFilteredNews = hasExplicitLimitParam && CONFIG.maxSlides
+                ? categoryItems.slice(0, CONFIG.maxSlides)
+                : categoryItems;
         }
 
         generateCarouselSlides(currentFilteredNews);
@@ -570,7 +589,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const slideTitleId = `${slideId}-title`;
             const escapedTitle = escapeHTML(newsItem.title);
             const escapedDescription = escapeHTML(newsItem.description);
-            const escapedLink = encodeURI(newsItem.link || '#');
+            const portalUrl = getPortalArticleUrl(newsItem);
+            const escapedLink = encodeURI(portalUrl);
             const imageUrl = resolveImageUrl(newsItem.imageUrl);
             const readMoreText = escapeHTML(newsItem.readMoreText || 'Leia Mais');
             const altText = escapeHTML(newsItem.altText || newsItem.title || 'Imagem da notícia');
@@ -583,8 +603,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const categoryBadgeHTML = category ? `<span class="badge badge-category">${escapeHTML(category)}</span>` : '';
             const readTime = estimateReadingTime(newsItem);
 
-            // Ações de Compartilhamento
-            const shareText = encodeURIComponent(`${newsItem.title}\n\nLeia mais em: ${newsItem.link}`);
+            // Ações de Compartilhamento (priorizando o link direto do nosso portal)
+            const shareText = encodeURIComponent(`${newsItem.title}\n\nLeia mais em: ${portalUrl}`);
             const whatsappUrl = `https://api.whatsapp.com/send?text=${shareText}`;
 
             const instagramIconHTML = newsItem.instagramLink
@@ -620,10 +640,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="carousel-slide" role="tabpanel" id="${slideId}" aria-labelledby="${slideTitleId}">
                     <div class="slide-body">
                         <a 
-                            href="${escapedLink}" 
-                            target="_blank" 
+                            href="#noticia-${index + 1}" 
                             class="slide-link" 
-                            aria-label="Leia a notícia: ${escapedTitle}" 
+                            data-news-idx="${index}"
+                            aria-label="Ler notícia: ${escapedTitle}" 
                             tabindex="-1"
                             data-description="${escapedDescription}"
                             data-track-action="read_more_click"
@@ -1057,12 +1077,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // Prévia rápida
-            const previewBtn = e.target.closest('.preview-btn');
-            if (previewBtn) {
+            // Prévia rápida (clique no card/Leia Mais ou no botão de prévia mantém o usuário no nosso site)
+            const previewTrigger = e.target.closest('.preview-btn, .slide-link');
+            if (previewTrigger) {
                 e.preventDefault();
                 e.stopPropagation();
-                const idx = parseInt(previewBtn.dataset.newsIdx, 10);
+                const idx = parseInt(previewTrigger.dataset.newsIdx, 10);
                 const newsItem = currentFilteredNews[idx];
                 if (newsItem) {
                     openPreviewModal(newsItem, idx);
