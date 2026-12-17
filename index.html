@@ -22,10 +22,35 @@
 <body>
 
     <div class="content-wrapper">
-        <!-- Barra de Filtros por Categoria -->
-        <nav class="category-filters" id="category-filters" aria-label="Filtrar notícias por assunto">
-            <!-- Pílulas geradas dinamicamente pelo JavaScript -->
-        </nav>
+        <!-- Barra de Filtros por Categoria e Busca -->
+        <div class="filters-header" id="filters-header">
+            <nav class="category-filters" id="category-filters" aria-label="Filtrar notícias por assunto">
+                <!-- Pílulas geradas dinamicamente pelo JavaScript -->
+            </nav>
+            <button type="button" id="search-toggle-btn" class="search-toggle-btn" aria-label="Buscar notícias" aria-expanded="false" aria-controls="search-bar-wrapper" title="Buscar notícias">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+            </button>
+        </div>
+
+        <div id="search-bar-wrapper" class="search-bar-wrapper" hidden>
+            <div class="search-input-box">
+                <svg class="search-input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search" id="news-search-input" class="news-search-input" placeholder="Buscar por assunto (ex: matrícula, creche, EJA, cardápio)..." aria-label="Buscar notícias por palavra-chave" autocomplete="off">
+                <button type="button" id="search-clear-btn" class="search-clear-btn" aria-label="Limpar busca" hidden>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div id="search-results-status" class="search-results-status" aria-live="polite" hidden></div>
+        </div>
 
         <div class="carousel-container" role="region" aria-label="Carrossel de Notícias" tabindex="0">
             <div class="autoplay-progress-container">
@@ -93,7 +118,17 @@
                 </svg>
             </button>
             <div class="news-modal-image-wrapper">
-                <img id="modal-image" src="" alt="" class="news-modal-image">
+                <div id="modal-image-bg" class="news-modal-image-bg" aria-hidden="true"></div>
+                <img id="modal-image" src="" alt="" class="news-modal-image" title="Clique para ampliar a imagem">
+                <span class="modal-zoom-hint" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        <line x1="11" y1="8" x2="11" y2="14"></line>
+                        <line x1="8" y1="11" x2="14" y2="11"></line>
+                    </svg>
+                    Ampliar
+                </span>
             </div>
             <div id="modal-gallery" class="news-modal-gallery" hidden aria-label="Galeria de fotos da notícia"></div>
             <div class="news-modal-body">
@@ -110,6 +145,7 @@
                                 <polyline points="15 18 9 12 15 6"></polyline>
                             </svg>
                         </button>
+                        <span id="modal-counter" class="modal-counter" aria-live="polite"></span>
                         <button type="button" id="modal-next" class="modal-icon-btn" aria-label="Próxima notícia" title="Próxima notícia">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <polyline points="9 18 15 12 9 6"></polyline>
@@ -125,17 +161,30 @@
                             </svg>
                         </button>
                     </div>
-                    <a id="modal-link" href="#" target="_blank" rel="noopener noreferrer" class="modal-primary-btn">
-                        Ler Matéria Completa no Portal Oficial
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                            <polyline points="15 3 21 3 21 9"></polyline>
-                            <line x1="10" y1="14" x2="21" y2="3"></line>
+                    <a id="modal-link" href="#" target="_blank" rel="noopener noreferrer" class="modal-official-btn" data-track-action="official_site_click">
+                        <svg class="official-globe-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="2" y1="12" x2="22" y2="12"></line>
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
                         </svg>
+                        <span>Site Oficial</span>
+                        <span class="official-arrow" aria-hidden="true">↗</span>
                     </a>
                 </div>
             </div>
         </div>
+    </div>
+
+    <!-- Lightbox de Imagem em Tela Cheia -->
+    <div id="image-lightbox" class="image-lightbox" role="dialog" aria-modal="true" aria-label="Imagem ampliada" hidden>
+        <div class="image-lightbox-overlay" data-close-lightbox></div>
+        <button type="button" class="image-lightbox-close" data-close-lightbox aria-label="Fechar imagem ampliada">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+        <img id="lightbox-image" src="" alt="" class="image-lightbox-img">
     </div>
 
     <!-- Toast flutuante -->
