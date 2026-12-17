@@ -43,6 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const hideFiltersParam = urlParams.get('filters') === '0' || urlParams.get('filters') === 'false';
     const disableAutoplayParam = urlParams.get('autoplay') === '0' || urlParams.get('autoplay') === 'false';
     const initialCategoryParam = urlParams.get('category') || '';
+    const initialNewsIdParam = urlParams.get('news') || '';
 
     // --- 2. SELETORES GLOBAIS ---
     const carouselContainer = document.querySelector('.carousel-container');
@@ -82,6 +83,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalNextBtn = document.getElementById('modal-next');
     const modalCounter = document.getElementById('modal-counter');
     const modalShareBtn = document.getElementById('modal-share');
+    const fontDecreaseBtn = document.getElementById('font-decrease-btn');
+    const fontIncreaseBtn = document.getElementById('font-increase-btn');
 
     const imageLightbox = document.getElementById('image-lightbox');
     const lightboxImage = document.getElementById('lightbox-image');
@@ -96,6 +99,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeCategory = 'all';   // Categoria selecionada
     let searchQuery = '';         // Termo de busca ativa
     let hasAppliedInitialCategory = false;
+    let hasHandledDeepLink = false;
+    let isCarouselInView = true;
     let currentModalIndex = -1;
     let slides = [];              // Slides atuais do DOM
     let currentIndex = 0;
@@ -557,6 +562,41 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Ajuste de tamanho da fonte no Modal (A- / A+) com persistência
+    const FONT_SCALE_KEY = 'sme_carrossel_font_scale';
+    let modalFontScale = 1;
+    try {
+        const savedScale = parseFloat(localStorage.getItem(FONT_SCALE_KEY));
+        if (!isNaN(savedScale) && savedScale >= 0.85 && savedScale <= 1.35) {
+            modalFontScale = savedScale;
+        }
+    } catch (_) {}
+
+    const applyModalFontScale = () => {
+        if (newsModal) {
+            newsModal.style.setProperty('--modal-font-scale', modalFontScale.toFixed(2));
+        }
+        if (fontDecreaseBtn) fontDecreaseBtn.disabled = modalFontScale <= 0.86;
+        if (fontIncreaseBtn) fontIncreaseBtn.disabled = modalFontScale >= 1.34;
+        try {
+            localStorage.setItem(FONT_SCALE_KEY, modalFontScale.toFixed(2));
+        } catch (_) {}
+    };
+
+    applyModalFontScale();
+    if (fontDecreaseBtn) {
+        fontDecreaseBtn.addEventListener('click', () => {
+            modalFontScale = Math.max(0.85, Number((modalFontScale - 0.1).toFixed(2)));
+            applyModalFontScale();
+        });
+    }
+    if (fontIncreaseBtn) {
+        fontIncreaseBtn.addEventListener('click', () => {
+            modalFontScale = Math.min(1.35, Number((modalFontScale + 0.1).toFixed(2)));
+            applyModalFontScale();
+        });
+    }
+
     // Gesto de arrastar (Swipe) horizontal dentro do Modal de Prévia no celular
     if (modalContent) {
         let modalTouchStartX = 0;
@@ -784,6 +824,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
         generateCarouselSlides(currentFilteredNews);
         setupInteractiveControls();
+
+        if (carouselTrack) {
+            carouselTrack.classList.add('is-filtering');
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    carouselTrack.classList.remove('is-filtering');
+                });
+            });
+        }
+    };
+
+    // Deep linking (?news=ID): abre o carrossel diretamente na notícia solicitada
+    const tryApplyDeepLink = () => {
+        if (hasHandledDeepLink || !initialNewsIdParam || allMasterNews.length === 0) return;
+        const targetId = initialNewsIdParam.trim();
+        const foundInAll = allMasterNews.find(item => String(item.id || '') === targetId);
+        if (!foundInAll) return;
+
+        hasHandledDeepLink = true;
+        let idx = currentFilteredNews.findIndex(item => String(item.id || '') === targetId);
+        if (idx === -1) {
+            currentFilteredNews = [foundInAll, ...currentFilteredNews];
+            generateCarouselSlides(currentFilteredNews);
+            setupInteractiveControls();
+            idx = 0;
+        }
+        moveTo(idx, false);
+        openPreviewModal(foundInAll, idx);
     };
 
     // --- 7. RENDERIZAÇÃO DOS SLIDES DO CARROSSEL ---
@@ -792,9 +860,34 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!Array.isArray(newsData)) return;
 
         if (newsData.length === 0) {
-            carouselTrack.innerHTML = '<div class="carousel-slide"><p style="text-align: center; padding: 40px; width: 100%; color: var(--text-color-secondary);">Nenhuma notícia nesta categoria no momento.</p></div>';
+            const isSearchEmpty = Boolean(searchQuery);
+            carouselTrack.innerHTML = `
+                <div class="carousel-slide">
+                    <div class="empty-state-box">
+                        <div class="empty-state-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                        </div>
+                        <p class="empty-state-title">${isSearchEmpty ? 'Nenhuma notícia encontrada' : 'Nenhuma notícia nesta categoria'}</p>
+                        <p class="empty-state-subtitle">${isSearchEmpty ? 'Tente buscar por outra palavra-chave ou limpe o filtro para ver todas as notícias.' : 'Selecione outra categoria acima para explorar mais publicações.'}</p>
+                        ${isSearchEmpty ? '<button type="button" id="empty-clear-search-btn" class="retry-btn">Limpar busca</button>' : ''}
+                    </div>
+                </div>
+            `;
+            const emptyClearBtn = document.getElementById('empty-clear-search-btn');
+            if (emptyClearBtn) {
+                emptyClearBtn.addEventListener('click', () => {
+                    if (searchInput) searchInput.value = '';
+                    searchQuery = '';
+                    if (searchClearBtn) searchClearBtn.setAttribute('hidden', '');
+                    applyCurrentFilter();
+                });
+            }
             slides = Array.from(carouselTrack.children);
             if (spinner) spinner.style.display = 'none';
+            sendHeightToParent();
             return;
         }
 
@@ -1044,7 +1137,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const resetAutoPlay = () => {
         clearInterval(autoPlayInterval);
-        if (!isPausedManually && !prefersReducedMotion && slides.length > 1) {
+        const modalOpen = newsModal && !newsModal.hasAttribute('hidden');
+        if (!isPausedManually && !prefersReducedMotion && isCarouselInView && !modalOpen && slides.length > 1) {
             autoPlayInterval = setInterval(() => nextButton.click(), CONFIG.autoplayDelay);
             resetProgressBar();
         }
@@ -1185,6 +1279,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     allMasterNews = visibleCached;
                     renderCategoryFilters();
                     applyCurrentFilter();
+                    tryApplyDeepLink();
                     hasRenderedFromCache = true;
                 }
             }
@@ -1193,9 +1288,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!hasRenderedFromCache) {
             carouselTrack.innerHTML = `
                 <div class="carousel-slide">
-                    <div class="skeleton skeleton-image"></div>
-                    <div class="skeleton skeleton-text"></div>
-                    <div class="skeleton skeleton-text short"></div>
+                    <div class="skeleton-card">
+                        <div class="skeleton-header">
+                            <div class="skeleton skeleton-pill-sm"></div>
+                            <div class="skeleton skeleton-date-sm"></div>
+                        </div>
+                        <div class="skeleton skeleton-image"></div>
+                        <div class="skeleton-body">
+                            <div class="skeleton skeleton-text"></div>
+                            <div class="skeleton skeleton-text short"></div>
+                            <div class="skeleton skeleton-cta"></div>
+                        </div>
+                    </div>
                 </div>
             `;
         }
@@ -1213,6 +1317,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     allMasterNews = freshData;
                     renderCategoryFilters();
                     applyCurrentFilter();
+                    tryApplyDeepLink();
                 }
             } else if (!hasRenderedFromCache) {
                 throw new Error("Nenhum dado retornado");
@@ -1259,7 +1364,7 @@ document.addEventListener('DOMContentLoaded', () => {
             sendHeightToParent();
         }));
 
-        // Teclado
+        // Teclado no carrossel (Setas + Espaço para Play/Pause)
         carouselContainer.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
                 e.preventDefault();
@@ -1268,8 +1373,40 @@ document.addEventListener('DOMContentLoaded', () => {
                     : (currentIndex - 1 + slides.length) % slides.length;
                 moveTo(nextIndex);
                 resetAutoPlay();
+            } else if ((e.key === ' ' || e.code === 'Space') && e.target === carouselContainer && playPauseBtn) {
+                e.preventDefault();
+                playPauseBtn.click();
             }
         });
+
+        // Atalho global '/' para abrir e focar a busca rápida
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+            const tag = (document.activeElement && document.activeElement.tagName) || '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || (newsModal && !newsModal.hasAttribute('hidden'))) return;
+            if (searchBarWrapper && searchInput && !hideFiltersParam) {
+                e.preventDefault();
+                searchBarWrapper.removeAttribute('hidden');
+                if (searchToggleBtn) searchToggleBtn.setAttribute('aria-expanded', 'true');
+                searchInput.focus();
+                sendHeightToParent();
+            }
+        });
+
+        // Pausa automática quando o carrossel sai da área visível da tela
+        if ('IntersectionObserver' in window && carouselContainer) {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    isCarouselInView = entry.isIntersecting;
+                    if (isCarouselInView) {
+                        resetAutoPlay();
+                    } else {
+                        clearInterval(autoPlayInterval);
+                    }
+                });
+            }, { threshold: 0.25 });
+            observer.observe(carouselContainer);
+        }
 
         // Swipe
         carouselTrack.addEventListener('touchstart', (e) => {

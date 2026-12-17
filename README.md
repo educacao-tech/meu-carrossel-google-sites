@@ -29,6 +29,13 @@ Você pode personalizar o carrossel diretamente na URL incorporada no Google Sit
 | `limit` | Número (ex: `10`) ou `all` | Define o limite máximo de slides exibidos (padrão: `6`). |
 | `filters` | `0` ou `false` | Oculta a barra de filtros por categoria. |
 | `autoplay` | `0` ou `false` | Inicia o carrossel pausado. |
+| `news` | `ID` da notícia no `news.json` | Abre o carrossel diretamente posicionado na notícia e exibe o modal de leitura. |
+
+### Atalhos de teclado
+- `←` / `→` — Navega entre os slides (e entre notícias dentro do modal).
+- `Espaço` — Pausa ou retoma o autoplay quando o carrossel está em foco.
+- `/` — Abre e foca instantaneamente o campo de busca rápida.
+- `ESC` — Fecha a busca, o lightbox ou o modal de leitura.
 
 ### Exemplos de incorporação
 

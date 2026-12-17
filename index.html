@@ -133,8 +133,14 @@
             <div id="modal-gallery" class="news-modal-gallery" hidden aria-label="Galeria de fotos da notícia"></div>
             <div class="news-modal-body">
                 <div class="news-modal-meta">
-                    <span id="modal-category" class="badge badge-category"></span>
-                    <span id="modal-date" class="modal-date-text"></span>
+                    <div class="news-modal-meta-left">
+                        <span id="modal-category" class="badge badge-category"></span>
+                        <span id="modal-date" class="modal-date-text"></span>
+                    </div>
+                    <div class="font-size-controls" role="group" aria-label="Ajustar tamanho do texto">
+                        <button type="button" id="font-decrease-btn" class="font-size-btn" aria-label="Diminuir tamanho da fonte" title="Diminuir fonte">A-</button>
+                        <button type="button" id="font-increase-btn" class="font-size-btn" aria-label="Aumentar tamanho da fonte" title="Aumentar fonte">A+</button>
+                    </div>
                 </div>
                 <h2 id="modal-title" class="news-modal-title"></h2>
                 <p id="modal-description" class="news-modal-description"></p>
